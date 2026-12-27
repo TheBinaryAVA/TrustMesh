@@ -58,3 +58,53 @@ class ReviewCreateRequest(BaseModel):
 class TaskControlRequest(BaseModel):
     note: str = Field(default="", max_length=300)
 
+
+class TrustEvaluateRequest(BaseModel):
+    agent_id: str
+    task_id: str | None = None
+    task_type: str = Field(default="incident_response")
+    requested_capabilities: list[str] = Field(default_factory=list)
+    requested_permissions: list[str] = Field(default_factory=list)
+    task_risk: str = Field(default="medium", pattern="^(low|medium|high|critical)$")
+
+
+class FirewallEvaluateRequest(BaseModel):
+    agent_id: str
+    action: str = Field(default="execute_step:evidence_collection", max_length=120)
+    task_id: str | None = None
+    task_type: str = Field(default="incident_response")
+    required_capability: str | None = None
+    required_permissions: list[str] = Field(default_factory=list)
+    task_risk: str = Field(default="high", pattern="^(low|medium|high|critical)$")
+    human_approved: bool = False
+
+
+class ContagionSimulateRequest(BaseModel):
+    compromised_agent_id: str
+    max_depth: int = Field(default=2, ge=1, le=5)
+
+
+class IncidentCreateRequest(BaseModel):
+    compromised_agent_id: str
+    title: str = Field(..., min_length=5, max_length=200)
+    description: str = Field(..., min_length=10, max_length=1000)
+    severity: str = Field(default="critical", pattern="^(low|medium|high|critical)$")
+    trigger_type: str = Field(default="policy_violation", max_length=64)
+
+
+class IncidentRecoverRequest(BaseModel):
+    remediation_evidence: str = Field(..., min_length=15, max_length=1000)
+    key_rotated: bool = Field(default=True)
+
+
+class PassportExportRequest(BaseModel):
+    agent_id: str
+    issuer_id: str = Field(default="trustmesh-primary")
+    ttl_days: int = Field(default=30, ge=1, le=365)
+
+
+class PassportImportRequest(BaseModel):
+    passport_envelope: dict[str, Any]
+    target_agent_id: str | None = None
+
+

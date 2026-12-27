@@ -97,13 +97,13 @@ export function AgentsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search agents by name, role, or description..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs border border-line rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
+            className="w-full pl-8 pr-3 py-1.5 text-xs border border-line rounded-md focus:outline-none focus:ring-2 focus:ring-brand/20"
           />
         </div>
         <select
           value={capability}
           onChange={(e) => setCapability(e.target.value)}
-          className="text-xs border border-line rounded-md px-3 py-1.5 bg-white"
+          className="text-xs border border-line rounded-md px-3 py-1.5"
         >
           <option value="">All capabilities</option>
           <option value="evidence_collection">Evidence Collection</option>
@@ -141,7 +141,7 @@ export function AgentsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-line text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                <tr className="bg-canvas border-b border-line text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
                   <th className="px-5 py-3">Agent</th>
                   <th className="px-4 py-3">Identity</th>
                   <th className="px-4 py-3">Capabilities</th>
@@ -153,7 +153,7 @@ export function AgentsPage() {
               </thead>
               <tbody className="divide-y divide-line text-xs">
                 {agents.map((agent) => (
-                  <tr key={agent.id} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={agent.id} className="hover:bg-white/[0.03] transition-colors">
                     <td className="px-5 py-3.5">
                       <Link to={`/agents/${encodeURIComponent(agent.id)}`} className="block group">
                         <div className="font-semibold text-ink group-hover:text-brand flex items-center gap-1.5">

@@ -25,6 +25,17 @@ def compute_fingerprint(public_key_hex: str) -> str:
     return f"ed25519:{sha256_hex(public_key_hex)[:16]}"
 
 
+def is_valid_ed25519_public_key_hex(public_key_hex: str) -> bool:
+    """Validate that input is a 64-character hex string representing a valid Ed25519 VerifyKey."""
+    if not isinstance(public_key_hex, str) or len(public_key_hex.strip()) != 64:
+        return False
+    try:
+        VerifyKey(public_key_hex.strip().encode("ascii"), encoder=HexEncoder)
+        return True
+    except Exception:
+        return False
+
+
 def generate_keypair() -> KeyPair:
     signing_key = SigningKey.generate()
     private_hex = signing_key.encode(encoder=HexEncoder).decode("ascii")

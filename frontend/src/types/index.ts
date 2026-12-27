@@ -29,6 +29,10 @@ export interface Agent {
   verified_failures: number;
   security_violations: number;
   last_signature_check_ok: boolean;
+  is_revoked?: boolean;
+  revocation_reason?: string | null;
+  trust_tier?: "UNVERIFIED" | "LIMITED" | "TRUSTED" | "HIGH_ASSURANCE" | string;
+  incident_state?: string;
   registered_at: string | null;
   updated_at: string | null;
 }
@@ -312,6 +316,9 @@ export interface NetworkGraphData {
     is_malicious_demo: boolean;
     capabilities: string[];
     permission_level: string;
+    trust_tier?: string;
+    incident_state?: string;
+    is_revoked?: boolean;
     task_step_status?: string | null;
   }[];
   edges: {

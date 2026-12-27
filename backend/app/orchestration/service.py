@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.audit.service import append_audit_event
 from app.database.models import Agent, ApprovalRequest, NetworkEdge, Task, TaskStep, TrustReceipt
 from app.discovery.service import discover_team_for_task
+from app.firewall.service import evaluate_firewall_policy
 from app.identity.service import sign_as_demo_agent, verify_signature
 from app.orchestration.workers import (
     run_evidence_collector,
@@ -326,14 +327,35 @@ def execute_next_step(db: Session, task: Task, actor: str = "orchestrator") -> d
     if not agent:
         return {"executed": False, "reason": "Assigned agent no longer exists."}
 
-    # Permission boundary check at execution time
-    perm = check_permissions(agent, next_step.required_permissions, task_type=task.task_type)
-    if not perm["allowed"]:
+    # Real Trust Firewall authorization enforced at the actual task execution boundary
+    has_operator_approval = any(
+        a.step_id == next_step.id and a.status == "approved"
+        for a in db.query(ApprovalRequest).filter_by(task_id=task.id).all()
+    )
+    fw = evaluate_firewall_policy(
+        db,
+        agent=agent,
+        action=f"execute_step:{next_step.step_key}",
+        task_id=task.id,
+        step_key=next_step.step_key,
+        task_type=task.task_type,
+        required_capability=next_step.required_capability,
+        required_permissions=next_step.required_permissions,
+        task_risk=task.sensitivity,
+        human_approved=has_operator_approval,
+        persist_log=True,
+    )
+    if fw["decision"] == "DENY":
         next_step.status = "failed"
         task.status = "failed"
-        task.error_message = "; ".join(perm["reasons"])
+        task.error_message = f"Trust Firewall DENIED execution: {fw['explanation']}"
         db.flush()
-        return {"executed": False, "reason": task.error_message}
+        return {"executed": False, "reason": task.error_message, "firewall_decision": fw}
+    if fw["decision"] == "REQUIRE_HUMAN_APPROVAL":
+        next_step.status = "awaiting_approval"
+        task.status = "awaiting_approval"
+        db.flush()
+        return {"executed": False, "reason": fw["explanation"], "firewall_decision": fw}
 
     task.status = "running"
     if not task.started_at:
@@ -400,6 +422,7 @@ def execute_next_step(db: Session, task: Task, actor: str = "orchestrator") -> d
     if validation["passed"] and sig_ok:
         next_step.status = "completed"
         next_step.completed_at = datetime.now(timezone.utc)
+        agent.last_evidence_at = next_step.completed_at
         trust_event = apply_trust_update(
             db,
             agent,

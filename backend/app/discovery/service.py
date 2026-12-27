@@ -39,9 +39,18 @@ def rank_candidates_for_capability(
         perm_check = check_permissions(agent, required_permissions, task_type=task_type)
         trust_ok = agent.trust_score >= trust_threshold
         avail_ok = agent.status == "available"
-        id_ok = agent.identity_verified and not agent.is_sybil_flagged
+        id_ok = (
+            agent.identity_verified
+            and not agent.is_sybil_flagged
+            and not agent.is_revoked
+            and agent.incident_state not in {"COMPROMISED", "CONTAINED"}
+        )
 
         disqualifiers: list[str] = []
+        if agent.is_revoked:
+            disqualifiers.append("Agent identity is revoked")
+        if agent.incident_state in {"COMPROMISED", "CONTAINED"}:
+            disqualifiers.append(f"Agent incident state is '{agent.incident_state}'")
         if not cap_match:
             disqualifiers.append(f"Missing required capability '{required_capability}'")
         if not perm_check["allowed"]:

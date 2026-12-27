@@ -96,7 +96,7 @@ export function SettingsPage() {
         <CardHeader title="Enforced Security Policies" />
         <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
           {cfg && Object.entries(cfg.security_policies).map(([k, v]) => (
-            <div key={k} className="border border-line rounded-md p-3 bg-slate-50/50">
+            <div key={k} className="border border-line rounded-lg p-3 bg-surface-elevated">
               <div className="text-[10px] uppercase tracking-wider text-ink-muted mb-1">{humanize(k)}</div>
               <div className="font-medium text-ink">{String(v)}</div>
             </div>

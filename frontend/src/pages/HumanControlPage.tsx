@@ -174,7 +174,7 @@ export function HumanControlPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="bg-slate-50 border-b border-line text-[10px] uppercase text-ink-muted">
+              <tr className="bg-surface-elevated border-b border-line text-[10px] uppercase text-ink-muted">
                 <th className="px-5 py-2.5">Agent</th>
                 <th className="px-4 py-2.5">Permission Level</th>
                 <th className="px-4 py-2.5">Scopes</th>
@@ -189,7 +189,7 @@ export function HumanControlPage() {
                   <td className="px-4 py-2.5">
                     <div className="flex flex-wrap gap-1">
                       {a.permission_boundaries.map((p) => (
-                        <span key={p} className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 border border-line">{p}</span>
+                        <span key={p} className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-surface-subtle border border-line text-ink-secondary">{p}</span>
                       ))}
                     </div>
                   </td>

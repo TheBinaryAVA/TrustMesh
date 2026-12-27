@@ -107,7 +107,7 @@ def submit_review(
 
     is_sybil = (
         reviewer.is_sybil_flagged
-        or (not has_collab and clamped_rating >= 4.5 and burst_unverified)
+        or (not has_collab and burst_unverified)
         or (not reviewer.identity_verified and not has_collab)
         or (duplicate_from_same and not has_collab)
     )

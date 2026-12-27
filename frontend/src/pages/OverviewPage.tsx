@@ -147,7 +147,7 @@ export function OverviewPage() {
               </Badge>
             }
           />
-          <div className="p-4 border-b border-line bg-slate-50/70 space-y-1.5 text-xs">
+          <div className="p-4 border-b border-line bg-canvas/60 space-y-1.5 text-xs">
             <div className="flex justify-between">
               <span className="text-ink-muted">Chained Events</span>
               <span className="font-mono font-semibold text-ink">{m?.audit_chain_length ?? "—"}</span>
@@ -203,7 +203,7 @@ export function OverviewPage() {
                 <Link
                   key={task.id}
                   to={`/tasks/${encodeURIComponent(task.id)}`}
-                  className="flex items-center justify-between gap-4 px-5 py-3 hover:bg-slate-50 transition-colors"
+                  className="flex items-center justify-between gap-4 px-5 py-3 hover:bg-white/[0.03] transition-colors"
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-medium text-ink truncate">{task.title}</div>

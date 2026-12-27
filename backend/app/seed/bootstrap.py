@@ -11,18 +11,26 @@ from app.database.models import (
     ApprovalRequest,
     AuditEvent,
     DemoKeyVault,
+    FirewallDecision,
+    ImportedEvidence,
+    IncidentRecord,
     NetworkEdge,
+    NetworkIssuer,
     Review,
     SecurityEvent,
     Task,
     TaskStep,
+    TrustDecision,
     TrustEvent,
+    TrustPassportRecord,
     TrustReceipt,
 )
 from app.orchestration.service import create_incident_task, run_all_steps
+from app.passports.service import ensure_default_issuers
 
 
 def seed_demo_network(db: Session, *, create_sample_completed_task: bool = False) -> dict[str, str]:
+    ensure_default_issuers(db)
     if db.query(Agent).count() > 0:
         return {"status": "already_seeded"}
 
@@ -163,6 +171,11 @@ def seed_demo_network(db: Session, *, create_sample_completed_task: bool = False
 def reset_demo_network(db: Session) -> dict[str, str]:
     """Cleanly wipe all tables and re-seed fresh demo network."""
     for model in [
+        ImportedEvidence,
+        TrustPassportRecord,
+        FirewallDecision,
+        TrustDecision,
+        IncidentRecord,
         ApprovalRequest,
         TrustReceipt,
         TrustEvent,
@@ -174,6 +187,7 @@ def reset_demo_network(db: Session) -> dict[str, str]:
         DemoKeyVault,
         AuditEvent,
         Agent,
+        NetworkIssuer,
     ]:
         db.query(model).delete()
     db.commit()

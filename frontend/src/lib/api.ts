@@ -261,5 +261,199 @@ export const api = {
     }>("/settings"),
 
   resetDemo: () => request<{ status: string }>("/demo/reset", { method: "POST" }),
+
+  // Trust Intelligence Engine
+  evaluateTrust: (body: {
+    agent_id: string;
+    task_id?: string;
+    task_type?: string;
+    requested_capabilities: string[];
+    requested_permissions: string[];
+    task_risk: string;
+  }) => request<Record<string, unknown>>("/intelligence/evaluate", { method: "POST", body: JSON.stringify(body) }),
+  trustDecisions: () => request<Array<Record<string, unknown>>>("/intelligence/decisions"),
+
+  // Trust Firewall
+  firewallPolicies: () =>
+    request<{
+      policies: { id: string; name: string; description: string; decision: string }[];
+      tier_matrix: { tier: string; criteria: string; max_task_risk: string; sensitive_permissions: string }[];
+    }>("/firewall/policies"),
+  evaluateFirewall: (body: {
+    agent_id: string;
+    action: string;
+    required_capability?: string;
+    required_permissions: string[];
+    task_risk: string;
+    human_approved?: boolean;
+  }) =>
+    request<{
+      firewall_decision_id: string;
+      agent_id: string;
+      agent_name: string;
+      agent_tier: string;
+      action: string;
+      task_risk: string;
+      decision: string;
+      policy_rule: string;
+      reason_codes: string[];
+      explanation: string;
+      intelligence: {
+        effective_score: number;
+        confidence: number;
+        uncertainty: number;
+        missing_evidence: string[];
+      };
+    }>("/firewall/evaluate", { method: "POST", body: JSON.stringify(body) }),
+  firewallDecisions: () =>
+    request<
+      Array<{
+        id: string;
+        agent_id: string;
+        agent_name: string;
+        task_id: string | null;
+        action: string;
+        task_risk: string;
+        requested_permissions: string[];
+        agent_tier: string;
+        decision: string;
+        policy_rule: string;
+        reason_codes: string[];
+        explanation: string;
+        created_at: string | null;
+      }>
+    >("/firewall/decisions"),
+
+  // Trust Contagion & Live Incident Response
+  simulateContagion: (compromised_agent_id: string, max_depth = 2) =>
+    request<{
+      mode: string;
+      mutated_state: boolean;
+      compromised_agent_id: string;
+      compromised_agent_name: string;
+      summary: {
+        compromised: number;
+        under_review: number;
+        potentially_exposed: number;
+        unaffected: number;
+        affected_tasks: number;
+        affected_receipts: number;
+      };
+      nodes: {
+        agent_id: string;
+        agent_name: string;
+        classification: string;
+        hop_distance: number | null;
+        reason: string;
+        auto_penalize: boolean;
+      }[];
+      risk_paths: { path_names: string[]; relation: string; hop: number; task_id: string | null }[];
+      upstream_collaborators: { agent_id: string; agent_name: string; note: string }[];
+      flagged_task_ids: string[];
+      flagged_receipt_ids: string[];
+      principle: string;
+    }>("/incidents/simulate", { method: "POST", body: JSON.stringify({ compromised_agent_id, max_depth }) }),
+
+  incidents: () =>
+    request<
+      Array<{
+        id: string;
+        title: string;
+        description: string;
+        compromised_agent_id: string;
+        compromised_agent_name: string;
+        severity: string;
+        status: string;
+        flagged_receipt_ids: string[];
+        flagged_task_ids: string[];
+        containment_actions: string[];
+        recovery_evidence: Record<string, unknown> | null;
+        timeline: { timestamp: string; stage: string; actor: string; detail: string }[];
+        blast_radius: {
+          nodes?: { agent_id: string; classification: string }[];
+          summary?: { compromised: number; under_review: number; potentially_exposed: number; unaffected: number; affected_receipts: number };
+        };
+        created_at: string | null;
+      }>
+    >("/incidents"),
+
+  openIncident: (body: {
+    compromised_agent_id: string;
+    title: string;
+    description: string;
+    severity: string;
+  }) => request<Record<string, unknown>>("/incidents", { method: "POST", body: JSON.stringify(body) }),
+
+  containIncident: (id: string, note = "Confirmed containment & firewall isolation") =>
+    request<Record<string, unknown>>(`/incidents/${encodeURIComponent(id)}/contain`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+
+  recoverIncident: (id: string, body: { remediation_evidence: string; key_rotated: boolean }) =>
+    request<Record<string, unknown>>(`/incidents/${encodeURIComponent(id)}/recover`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  // Trust Passports
+  passportIssuers: () =>
+    request<
+      Array<{
+        id: string;
+        name: string;
+        public_key_hex: string;
+        trusted: boolean;
+        is_local: boolean;
+        revoked_passport_ids: string[];
+      }>
+    >("/passports/issuers"),
+  passports: () =>
+    request<
+      Array<{
+        id: string;
+        direction: string;
+        agent_id: string;
+        issuer_id: string;
+        issuer_name: string;
+        protocol_version: string;
+        passport_hash: string;
+        signature_valid: boolean;
+        verification_status: string;
+        accepted_receipt_count: number;
+        rejected_receipt_count: number;
+        expires_at: string | null;
+        created_at: string | null;
+      }>
+    >("/passports"),
+  exportPassport: (agent_id: string, issuer_id = "trustmesh-primary") =>
+    request<{ passport: Record<string, unknown>; issuer_signature: string; passport_hash: string }>(
+      "/passports/export",
+      { method: "POST", body: JSON.stringify({ agent_id, issuer_id }) }
+    ),
+  exportPartnerDemoPassport: (agent_id: string) =>
+    request<{ passport: Record<string, unknown>; issuer_signature: string; passport_hash: string }>(
+      "/passports/demo-partner",
+      { method: "POST", body: JSON.stringify({ agent_id }) }
+    ),
+  importPassport: (passport_envelope: Record<string, unknown>, target_agent_id?: string) =>
+    request<{
+      record_id: string;
+      passport_id: string;
+      issuer_id: string;
+      verification_status: string;
+      accepted_receipt_count: number;
+      rejected_receipt_count: number;
+      checks: { check: string; passed: boolean; detail: string }[];
+      reasons: string[];
+      policy_note: string;
+    }>("/passports/import", {
+      method: "POST",
+      body: JSON.stringify({ passport_envelope, target_agent_id }),
+    }),
+  revokePassport: (issuer_id: string, passport_id: string) =>
+    request<{ revoked: boolean }>(`/passports/${encodeURIComponent(issuer_id)}/${encodeURIComponent(passport_id)}/revoke`, {
+      method: "POST",
+    }),
 };
 

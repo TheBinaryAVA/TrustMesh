@@ -175,7 +175,7 @@ export function SecurityPage() {
               ["5. Trust Consequence", latestResult.steps.trust_consequence],
               ["6. Audit Evidence", latestResult.steps.audit_evidence],
             ].map(([label, text]) => (
-              <div key={label} className="border border-line rounded-md p-3 bg-slate-50/60">
+              <div key={label} className="border border-line rounded-lg p-3 bg-surface-elevated">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-1">{label}</div>
                 <p className="text-ink leading-relaxed">{text}</p>
               </div>
@@ -205,7 +205,7 @@ export function SecurityPage() {
           }
         />
         {tamperOutput && (
-          <div className="px-5 py-3 bg-amber-50 border-b border-amber-200 text-xs text-amber-900">
+          <div className="px-5 py-3 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200">
             <strong>Tamper test result:</strong> Baseline valid={String(tamperOutput.baseline_valid)},{" "}
             Tamper detected={String(tamperOutput.tamper_detected)} on event{" "}
             <span className="font-mono">{tamperOutput.tampered_event_id}</span>. {tamperOutput.note}
@@ -213,7 +213,7 @@ export function SecurityPage() {
         )}
         <div className="overflow-x-auto max-h-72 overflow-y-auto">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-slate-50 border-b border-line text-[10px] uppercase text-ink-muted">
+            <thead className="sticky top-0 bg-surface-elevated border-b border-line text-[10px] uppercase text-ink-muted">
               <tr>
                 <th className="px-4 py-2">#</th>
                 <th className="px-3 py-2">Event</th>
@@ -225,7 +225,7 @@ export function SecurityPage() {
             </thead>
             <tbody className="divide-y divide-line">
               {(auditEvents || []).map((ev) => (
-                <tr key={ev.event_id} className="hover:bg-slate-50">
+                <tr key={ev.event_id} className="hover:bg-surface-elevated transition-colors">
                   <td className="px-4 py-2 font-mono text-ink-subtle">{ev.seq}</td>
                   <td className="px-3 py-2">
                     <div className="font-medium text-ink">{humanize(ev.event_type)}</div>

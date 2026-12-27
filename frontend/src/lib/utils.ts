@@ -35,16 +35,16 @@ export function humanize(value: string): string {
 }
 
 export function trustColor(score: number): string {
-  if (score >= 78) return "text-emerald-700";
-  if (score >= 55) return "text-blue-700";
-  if (score >= 35) return "text-amber-700";
-  return "text-red-700";
+  if (score >= 78) return "text-emerald-700 dark:text-emerald-400";
+  if (score >= 55) return "text-blue-700 dark:text-blue-400";
+  if (score >= 35) return "text-amber-700 dark:text-amber-400";
+  return "text-red-700 dark:text-red-400";
 }
 
 export function trustBarColor(score: number): string {
-  if (score >= 78) return "bg-emerald-600";
-  if (score >= 55) return "bg-blue-600";
+  if (score >= 78) return "bg-emerald-600 dark:bg-emerald-500";
+  if (score >= 55) return "bg-blue-600 dark:bg-blue-500";
   if (score >= 35) return "bg-amber-500";
-  return "bg-red-600";
+  return "bg-red-600 dark:bg-red-500";
 }
 

@@ -9,7 +9,12 @@ from sqlalchemy.orm import Session
 
 from app.audit.service import append_audit_event
 from app.database.models import Agent
-from app.identity.service import compute_fingerprint, generate_keypair, store_demo_private_key
+from app.identity.service import (
+    compute_fingerprint,
+    generate_keypair,
+    is_valid_ed25519_public_key_hex,
+    store_demo_private_key,
+)
 from app.trust.service import calculate_trust_breakdown
 
 
@@ -42,7 +47,9 @@ def register_agent(
 
     private_hex: str | None = None
     if public_key_hex:
-        pub_hex = public_key_hex
+        if not is_valid_ed25519_public_key_hex(public_key_hex):
+            raise ValueError("Invalid Ed25519 public key: must be 64 valid hex characters.")
+        pub_hex = public_key_hex.strip().lower()
         fingerprint = compute_fingerprint(pub_hex)
     else:
         kp = generate_keypair()
@@ -92,6 +99,15 @@ def register_agent(
         agent.permission_level = "standard"
     else:
         agent.permission_level = "restricted"
+
+    if not initial_verified or is_sybil_flagged:
+        agent.trust_tier = "UNVERIFIED"
+    elif agent.trust_score >= 76.0 and initial_successes >= 5:
+        agent.trust_tier = "HIGH_ASSURANCE"
+    elif agent.trust_score >= 58.0 and initial_successes >= 2:
+        agent.trust_tier = "TRUSTED"
+    else:
+        agent.trust_tier = "LIMITED"
 
     if store_demo_key and private_hex:
         store_demo_private_key(db, agent.id, private_hex)
@@ -146,6 +162,11 @@ def serialize_agent(agent: Agent) -> dict[str, Any]:
         "verified_failures": agent.verified_failures,
         "security_violations": agent.security_violations,
         "last_signature_check_ok": agent.last_signature_check_ok,
+        "is_revoked": agent.is_revoked,
+        "revocation_reason": agent.revocation_reason,
+        "trust_tier": agent.trust_tier,
+        "incident_state": agent.incident_state,
+        "last_evidence_at": agent.last_evidence_at.isoformat() if agent.last_evidence_at else None,
         "registered_at": agent.registered_at.isoformat() if agent.registered_at else None,
         "updated_at": agent.updated_at.isoformat() if agent.updated_at else None,
     }

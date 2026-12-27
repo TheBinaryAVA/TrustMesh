@@ -150,7 +150,7 @@ export function TaskDetailPage() {
 
       {/* Approval banner */}
       {task.status === "awaiting_approval" && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
           <div className="flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" />
             <div>
@@ -182,9 +182,9 @@ export function TaskDetailPage() {
       <div className="space-y-4">
         {task.steps.map((step) => (
           <Card key={step.id} className="overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-line bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="px-5 py-3.5 border-b border-line bg-surface-elevated flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-full bg-white border border-line-strong text-xs font-mono font-semibold flex items-center justify-center text-ink">
+                <span className="w-6 h-6 rounded-full bg-surface border border-line-strong text-xs font-mono font-semibold flex items-center justify-center text-ink">
                   {step.step_order}
                 </span>
                 <div>
@@ -233,7 +233,7 @@ export function TaskDetailPage() {
                   Cryptographic & Validation Proof
                 </div>
                 {step.output_hash ? (
-                  <div className="bg-slate-50 border border-line rounded-md p-3 font-mono text-[11px] space-y-1">
+                  <div className="bg-surface-elevated border border-line rounded-lg p-3 font-mono text-[11px] space-y-1">
                     <div>
                       <span className="text-ink-muted">input_hash:  </span>
                       <span className="text-ink">{truncateHash(step.input_hash, 12, 8)}</span>
@@ -291,10 +291,10 @@ export function TaskDetailPage() {
             </div>
 
             {task.final_output.contradictions_resolved && task.final_output.contradictions_resolved.length > 0 && (
-              <div className="bg-amber-50 border border-amber-200 rounded-md p-3.5">
-                <h4 className="font-semibold text-amber-900 mb-1">Contradiction Detected & Resolved (Cipher)</h4>
+              <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-lg p-3.5">
+                <h4 className="font-semibold text-amber-900 dark:text-amber-200 mb-1">Contradiction Detected & Resolved (Cipher)</h4>
                 {task.final_output.contradictions_resolved.map((c, idx) => (
-                  <div key={idx} className="text-amber-800 space-y-0.5">
+                  <div key={idx} className="text-amber-800 dark:text-amber-300 space-y-0.5">
                     <div><span className="font-mono font-semibold">{c.document_id}</span> conflicts with <span className="font-mono font-semibold">{c.conflicts_with}</span>: {c.claim}</div>
                     <div><strong>Refutation:</strong> {c.refutation}</div>
                   </div>
@@ -307,7 +307,7 @@ export function TaskDetailPage() {
                 <h4 className="font-semibold text-ink mb-2">Prioritized Containment Actions</h4>
                 <div className="space-y-2">
                   {(task.final_output.containment_actions || []).map((a, i) => (
-                    <div key={i} className="border border-line rounded-md p-3 bg-white">
+                    <div key={i} className="border border-line rounded-lg p-3 bg-surface">
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <Badge tone={a.priority.startsWith("P0") ? "danger" : "warning"}>{a.priority}</Badge>
                         <span className="font-mono text-[10px] text-ink-muted">{a.evidence_ref}</span>
@@ -321,7 +321,7 @@ export function TaskDetailPage() {
                 <h4 className="font-semibold text-ink mb-2">Recovery & Hardening Steps</h4>
                 <ul className="space-y-2">
                   {(task.final_output.recovery_steps || []).map((r, i) => (
-                    <li key={i} className="flex items-start gap-2 border border-line rounded-md p-3 bg-slate-50/50">
+                    <li key={i} className="flex items-start gap-2 border border-line rounded-lg p-3 bg-surface-elevated">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 mt-0.5 shrink-0" />
                       <span className="text-ink-secondary">{r}</span>
                     </li>

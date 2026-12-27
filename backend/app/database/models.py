@@ -62,6 +62,11 @@ class Agent(Base):
     verified_failures = Column(Integer, nullable=False, default=0)
     security_violations = Column(Integer, nullable=False, default=0)
     last_signature_check_ok = Column(Boolean, nullable=False, default=True)
+    is_revoked = Column(Boolean, nullable=False, default=False)
+    revocation_reason = Column(Text, nullable=True)
+    trust_tier = Column(String(32), nullable=False, default="LIMITED")  # UNVERIFIED, LIMITED, TRUSTED, HIGH_ASSURANCE
+    incident_state = Column(String(32), nullable=False, default="UNAFFECTED")  # UNAFFECTED, COMPROMISED, UNDER_REVIEW, POTENTIALLY_EXPOSED, CONTAINED, RECOVERED
+    last_evidence_at = Column(DateTime(timezone=True), nullable=True)
 
     registered_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
@@ -229,6 +234,139 @@ class TrustReceipt(Base):
     new_trust_score = Column(Float, nullable=False)
     receipt_hash = Column(String(64), nullable=False, unique=True)
     issued_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    review_status = Column(String(32), nullable=False, default="valid")  # valid, under_review, revoked, imported_verified
+    flagged_incident_id = Column(String(64), nullable=True)
+    source_network = Column(String(120), nullable=False, default="trustmesh-primary")
+
+
+class TrustDecision(Base):
+    """Persisted Trust Intelligence decision record."""
+
+    __tablename__ = "trust_decisions"
+
+    id = Column(String(64), primary_key=True)
+    agent_id = Column(String(64), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    task_id = Column(String(64), nullable=True)
+    task_type = Column(String(64), nullable=False, default="incident_response")
+    requested_capabilities = Column(JSON, nullable=False, default=list)
+    requested_permissions = Column(JSON, nullable=False, default=list)
+    decision = Column(String(32), nullable=False)  # ALLOW, DENY, REQUIRE_HUMAN_APPROVAL
+    trust_tier = Column(String(32), nullable=False)
+    confidence = Column(Float, nullable=False, default=0.5)
+    uncertainty = Column(Float, nullable=False, default=0.5)
+    effective_score = Column(Float, nullable=False, default=50.0)
+    evidence_summary = Column(JSON, nullable=False, default=dict)
+    missing_evidence = Column(JSON, nullable=False, default=list)
+    reason_codes = Column(JSON, nullable=False, default=list)
+    explanation = Column(Text, nullable=False)
+    applicable_policy = Column(String(120), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class FirewallDecision(Base):
+    """Real backend-enforced Trust Firewall authorization decision log."""
+
+    __tablename__ = "firewall_decisions"
+
+    id = Column(String(64), primary_key=True)
+    agent_id = Column(String(64), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    task_id = Column(String(64), nullable=True)
+    step_key = Column(String(64), nullable=True)
+    action = Column(String(120), nullable=False)
+    task_risk = Column(String(32), nullable=False, default="medium")  # low, medium, high, critical
+    requested_capability = Column(String(64), nullable=True)
+    requested_permissions = Column(JSON, nullable=False, default=list)
+    agent_tier = Column(String(32), nullable=False)
+    decision = Column(String(32), nullable=False)  # ALLOW, DENY, REQUIRE_HUMAN_APPROVAL
+    policy_rule = Column(String(120), nullable=False)
+    reason_codes = Column(JSON, nullable=False, default=list)
+    explanation = Column(Text, nullable=False)
+    evidence_snapshot = Column(JSON, nullable=False, default=dict)
+    enforced_at_boundary = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class IncidentRecord(Base):
+    """Real Trust Incident & Contagion Response record."""
+
+    __tablename__ = "incident_records"
+
+    id = Column(String(64), primary_key=True)
+    title = Column(String(200), nullable=False)
+    description = Column(Text, nullable=False)
+    compromised_agent_id = Column(String(64), ForeignKey("agents.id"), nullable=False, index=True)
+    severity = Column(String(32), nullable=False, default="high")
+    status = Column(String(32), nullable=False, default="open")  # open, contained, under_review, recovered
+    trigger_type = Column(String(64), nullable=False, default="operator_declared")
+    trigger_evidence = Column(JSON, nullable=False, default=dict)
+    blast_radius = Column(JSON, nullable=False, default=dict)
+    flagged_receipt_ids = Column(JSON, nullable=False, default=list)
+    flagged_task_ids = Column(JSON, nullable=False, default=list)
+    restricted_permissions = Column(JSON, nullable=False, default=list)
+    containment_actions = Column(JSON, nullable=False, default=list)
+    recovery_evidence = Column(JSON, nullable=True)
+    timeline = Column(JSON, nullable=False, default=list)
+    opened_by = Column(String(120), nullable=False, default="operator")
+    contained_at = Column(DateTime(timezone=True), nullable=True)
+    recovered_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class NetworkIssuer(Base):
+    """Cryptographic issuer identity for Trust Passports (supports multi-network verification)."""
+
+    __tablename__ = "network_issuers"
+
+    id = Column(String(64), primary_key=True)
+    name = Column(String(160), nullable=False)
+    public_key_hex = Column(String(128), nullable=False, unique=True)
+    private_key_hex = Column(String(128), nullable=True)  # Local demo issuer key only
+    trusted = Column(Boolean, nullable=False, default=True)
+    is_local = Column(Boolean, nullable=False, default=False)
+    revoked_passport_ids = Column(JSON, nullable=False, default=list)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class TrustPassportRecord(Base):
+    """Imported or exported portable Trust Passport record."""
+
+    __tablename__ = "trust_passports"
+
+    id = Column(String(64), primary_key=True)
+    direction = Column(String(16), nullable=False, default="exported")  # exported, imported
+    agent_id = Column(String(64), nullable=False, index=True)
+    agent_public_key = Column(String(128), nullable=False)
+    issuer_id = Column(String(64), nullable=False)
+    issuer_name = Column(String(160), nullable=False)
+    protocol_version = Column(String(32), nullable=False, default="trustmesh-passport/v1")
+    passport_json = Column(JSON, nullable=False)
+    passport_hash = Column(String(64), nullable=False)
+    signature_valid = Column(Boolean, nullable=False, default=True)
+    verification_status = Column(String(32), nullable=False, default="verified")  # verified, partial, rejected
+    accepted_receipt_count = Column(Integer, nullable=False, default=0)
+    rejected_receipt_count = Column(Integer, nullable=False, default=0)
+    verification_report = Column(JSON, nullable=False, default=dict)
+    issued_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class ImportedEvidence(Base):
+    """Verified portable evidence imported from external Trust Passports (contributes evidence, never copies numeric scores)."""
+
+    __tablename__ = "imported_evidence"
+
+    id = Column(String(64), primary_key=True)
+    passport_id = Column(String(64), ForeignKey("trust_passports.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_id = Column(String(64), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_network = Column(String(120), nullable=False)
+    original_receipt_id = Column(String(64), nullable=False)
+    receipt_hash = Column(String(64), nullable=False)
+    step_key = Column(String(64), nullable=True)
+    verification_result = Column(String(32), nullable=False)
+    evidence_weight = Column(Float, nullable=False, default=0.5)
+    imported_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
 
 
 class AuditEvent(Base):

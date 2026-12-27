@@ -66,7 +66,7 @@ export function TasksPage() {
             <select
               value={sensitivity}
               onChange={(e) => setSensitivity(e.target.value as "high" | "medium" | "low")}
-              className="text-xs border border-line rounded-md px-3 py-2 bg-white"
+              className="text-xs border border-line-strong rounded-lg px-3 py-2 bg-surface"
             >
               <option value="high">High (Approval Required)</option>
               <option value="medium">Medium</option>
@@ -81,7 +81,7 @@ export function TasksPage() {
               max={95}
               value={trustThreshold}
               onChange={(e) => setTrustThreshold(Number(e.target.value))}
-              className="w-20 text-xs font-mono border border-line rounded-md px-3 py-2 bg-white"
+              className="w-20 text-xs font-mono border border-line-strong rounded-lg px-3 py-2 bg-surface"
             />
           </div>
           <Button variant="primary" onClick={() => createMutation.mutate()} disabled={createMutation.isPending}>
@@ -111,7 +111,7 @@ export function TasksPage() {
                 <Link
                   key={task.id}
                   to={`/tasks/${encodeURIComponent(task.id)}`}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4 hover:bg-slate-50 transition-colors"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4 hover:bg-surface-elevated transition-colors"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -123,7 +123,7 @@ export function TasksPage() {
                     </div>
                     <div className="flex flex-wrap gap-2 pt-1">
                       {task.steps.map((s) => (
-                        <span key={s.id} className="text-[11px] text-ink-secondary bg-slate-100 border border-line px-2 py-0.5 rounded">
+                        <span key={s.id} className="text-[11px] text-ink-secondary bg-surface-subtle border border-line px-2 py-0.5 rounded-md">
                           {s.step_order}. {s.assigned_agent_name || "Unassigned"} ({humanize(s.status)})
                         </span>
                       ))}

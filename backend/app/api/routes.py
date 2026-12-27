@@ -11,11 +11,54 @@ from app.agents.service import register_agent, serialize_agent
 from app.api.schemas import (
     AgentRegisterRequest,
     ApprovalDecisionRequest,
+    ContagionSimulateRequest,
     DiscoveryQueryRequest,
+    FirewallEvaluateRequest,
+    IncidentCreateRequest,
+    IncidentRecoverRequest,
+    PassportExportRequest,
+    PassportImportRequest,
     ReviewCreateRequest,
     SignatureVerifyRequest,
     TaskControlRequest,
     TaskCreateRequest,
+    TrustEvaluateRequest,
+)
+from app.firewall.service import (
+    FIREWALL_POLICIES,
+    TIER_MATRIX,
+    evaluate_firewall_policy,
+    list_firewall_decisions,
+)
+from app.incidents.service import (
+    analyze_contagion,
+    contain_incident,
+    recover_incident,
+    serialize_incident,
+    trigger_real_incident,
+)
+from app.intelligence.service import evaluate_trust_intelligence
+from app.passports.service import (
+    PARTNER_ISSUER_ID,
+    ensure_default_issuers,
+    export_trust_passport,
+    import_and_verify_passport,
+    revoke_passport,
+)
+from app.database.models import (
+    Agent,
+    ApprovalRequest,
+    FirewallDecision,
+    IncidentRecord,
+    NetworkEdge,
+    NetworkIssuer,
+    Review,
+    SecurityEvent,
+    Task,
+    TrustDecision,
+    TrustEvent,
+    TrustPassportRecord,
+    TrustReceipt,
 )
 from app.attacks.service import (
     run_bad_work_attack,
@@ -182,6 +225,9 @@ def get_network_graph(
                 "is_malicious_demo": a.is_malicious_demo,
                 "capabilities": a.capabilities,
                 "permission_level": a.permission_level,
+                "trust_tier": a.trust_tier,
+                "incident_state": a.incident_state,
+                "is_revoked": a.is_revoked,
                 "task_step_status": active_agents.get(a.id),
             }
             for a in agents
@@ -425,6 +471,11 @@ def discover_for_task(
     task = db.get(Task, task_id)
     if not task:
         raise HTTPException(status_code=404, detail="Task not found.")
+    if task.status in {"stopped", "completed", "failed"}:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot re-run discovery on task in terminal state '{task.status}'.",
+        )
     run_discovery_for_task(db, task, actor=operator)
     db.commit()
     return serialize_task(db, task)
@@ -484,7 +535,7 @@ def pause_task(
     task = db.get(Task, task_id)
     if not task:
         raise HTTPException(status_code=404, detail="Task not found.")
-    if task.status in {"completed", "stopped", "failed"}:
+    if task.status in {"completed", "stopped", "failed", "awaiting_approval"}:
         raise HTTPException(status_code=400, detail=f"Cannot pause task in state '{task.status}'.")
     task.status = "paused"
     append_audit_event(
@@ -511,7 +562,9 @@ def resume_task(
         raise HTTPException(status_code=404, detail="Task not found.")
     if task.status != "paused":
         raise HTTPException(status_code=400, detail="Only paused tasks can be resumed.")
-    task.status = "running"
+    # Prevent pause/resume from ever bypassing pending human approvals
+    pending_count = db.query(ApprovalRequest).filter_by(task_id=task.id, status="pending").count()
+    task.status = "awaiting_approval" if pending_count > 0 else "running"
     append_audit_event(
         db,
         event_type="task.resumed",
@@ -793,6 +846,263 @@ def get_audit_events(limit: int = Query(default=100, ge=1, le=500), db: Session 
 @router.get("/audit/verify")
 def verify_audit(db: Session = Depends(get_db)) -> dict[str, Any]:
     return verify_audit_chain(db)
+
+
+# ---------------------------------------------------------------------------
+# Trust Intelligence Engine
+# ---------------------------------------------------------------------------
+@router.post("/intelligence/evaluate")
+def evaluate_trust(body: TrustEvaluateRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    agent = db.get(Agent, body.agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+    res = evaluate_trust_intelligence(
+        db,
+        agent=agent,
+        task_id=body.task_id,
+        task_type=body.task_type,
+        requested_capabilities=body.requested_capabilities,
+        requested_permissions=body.requested_permissions,
+        task_risk=body.task_risk,
+        persist=True,
+    )
+    db.commit()
+    return res
+
+
+@router.get("/intelligence/decisions")
+def list_trust_decisions(limit: int = Query(default=50, ge=1, le=200), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    rows = db.query(TrustDecision).order_by(TrustDecision.created_at.desc()).limit(limit).all()
+    agents_map = {a.id: a.name for a in db.query(Agent).all()}
+    return [
+        {
+            "id": r.id,
+            "agent_id": r.agent_id,
+            "agent_name": agents_map.get(r.agent_id, r.agent_id),
+            "task_id": r.task_id,
+            "task_type": r.task_type,
+            "decision": r.decision,
+            "trust_tier": r.trust_tier,
+            "effective_score": r.effective_score,
+            "confidence": r.confidence,
+            "uncertainty": r.uncertainty,
+            "applicable_policy": r.applicable_policy,
+            "reason_codes": r.reason_codes,
+            "missing_evidence": r.missing_evidence,
+            "explanation": r.explanation,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Trust Firewall (Real Backend-Enforced Authorization)
+# ---------------------------------------------------------------------------
+@router.get("/firewall/policies")
+def get_firewall_policies() -> dict[str, Any]:
+    return {"policies": FIREWALL_POLICIES, "tier_matrix": TIER_MATRIX}
+
+
+@router.post("/firewall/evaluate")
+def eval_firewall(body: FirewallEvaluateRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    agent = db.get(Agent, body.agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+    res = evaluate_firewall_policy(
+        db,
+        agent=agent,
+        action=body.action,
+        task_id=body.task_id,
+        task_type=body.task_type,
+        required_capability=body.required_capability,
+        required_permissions=body.required_permissions,
+        task_risk=body.task_risk,
+        human_approved=body.human_approved,
+        persist_log=True,
+    )
+    db.commit()
+    return res
+
+
+@router.get("/firewall/decisions")
+def get_firewall_decisions(limit: int = Query(default=80, ge=1, le=200), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return list_firewall_decisions(db, limit=limit)
+
+
+# ---------------------------------------------------------------------------
+# Trust Contagion & Live Incident Response
+# ---------------------------------------------------------------------------
+@router.post("/incidents/simulate")
+def simulate_contagion(body: ContagionSimulateRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Read-only graph contagion simulation. NEVER mutates DB state."""
+    try:
+        return analyze_contagion(db, body.compromised_agent_id, max_depth=body.max_depth)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("/incidents")
+def list_incidents(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    rows = db.query(IncidentRecord).order_by(IncidentRecord.created_at.desc()).all()
+    return [serialize_incident(r, db) for r in rows]
+
+
+@router.post("/incidents", status_code=status.HTTP_201_CREATED)
+def open_incident(
+    body: IncidentCreateRequest,
+    db: Session = Depends(get_db),
+    operator: str = Depends(verify_operator),
+) -> dict[str, Any]:
+    try:
+        inc = trigger_real_incident(
+            db,
+            compromised_agent_id=body.compromised_agent_id,
+            title=body.title,
+            description=body.description,
+            severity=body.severity,
+            trigger_type=body.trigger_type,
+            actor=operator,
+        )
+        return serialize_incident(inc, db)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/incidents/{incident_id}/contain")
+def contain_incident_endpoint(
+    incident_id: str,
+    body: TaskControlRequest | None = None,
+    db: Session = Depends(get_db),
+    operator: str = Depends(verify_operator),
+) -> dict[str, Any]:
+    try:
+        inc = contain_incident(db, incident_id, actor=operator, note=(body.note if body else ""))
+        return serialize_incident(inc, db)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/incidents/{incident_id}/recover")
+def recover_incident_endpoint(
+    incident_id: str,
+    body: IncidentRecoverRequest,
+    db: Session = Depends(get_db),
+    operator: str = Depends(verify_operator),
+) -> dict[str, Any]:
+    try:
+        inc = recover_incident(
+            db,
+            incident_id,
+            remediation_evidence=body.remediation_evidence,
+            key_rotated=body.key_rotated,
+            actor=operator,
+        )
+        return serialize_incident(inc, db)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Portable Trust Passport (Export / Verify / Import / Multi-Network Demo)
+# ---------------------------------------------------------------------------
+@router.get("/passports/issuers")
+def list_issuers(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    ensure_default_issuers(db)
+    rows = db.query(NetworkIssuer).all()
+    return [
+        {
+            "id": r.id,
+            "name": r.name,
+            "public_key_hex": r.public_key_hex,
+            "trusted": r.trusted,
+            "is_local": r.is_local,
+            "revoked_passport_ids": r.revoked_passport_ids,
+        }
+        for r in rows
+    ]
+
+
+@router.get("/passports/revocations/{issuer_id}")
+def get_revocations(issuer_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    ensure_default_issuers(db)
+    issuer = db.get(NetworkIssuer, issuer_id)
+    if not issuer:
+        raise HTTPException(status_code=404, detail="Issuer not found.")
+    return {"issuer_id": issuer.id, "revoked_passport_ids": issuer.revoked_passport_ids or []}
+
+
+@router.get("/passports")
+def list_passports(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    ensure_default_issuers(db)
+    rows = db.query(TrustPassportRecord).order_by(TrustPassportRecord.created_at.desc()).limit(50).all()
+    return [
+        {
+            "id": r.id,
+            "direction": r.direction,
+            "agent_id": r.agent_id,
+            "issuer_id": r.issuer_id,
+            "issuer_name": r.issuer_name,
+            "protocol_version": r.protocol_version,
+            "passport_hash": r.passport_hash,
+            "signature_valid": r.signature_valid,
+            "verification_status": r.verification_status,
+            "accepted_receipt_count": r.accepted_receipt_count,
+            "rejected_receipt_count": r.rejected_receipt_count,
+            "verification_report": r.verification_report,
+            "expires_at": r.expires_at.isoformat() if r.expires_at else None,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/passports/export")
+def export_passport_endpoint(body: PassportExportRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    try:
+        return export_trust_passport(
+            db, agent_id=body.agent_id, issuer_id=body.issuer_id, ttl_days=body.ttl_days
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/passports/demo-partner")
+def export_partner_passport_demo(body: PassportExportRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Two-network demo helper: generate a passport signed by trusted peer 'aegis-partner-net'."""
+    try:
+        return export_trust_passport(
+            db, agent_id=body.agent_id, issuer_id=PARTNER_ISSUER_ID, ttl_days=body.ttl_days
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/passports/import")
+def import_passport_endpoint(
+    body: PassportImportRequest,
+    db: Session = Depends(get_db),
+    operator: str = Depends(verify_operator),
+) -> dict[str, Any]:
+    return import_and_verify_passport(
+        db,
+        full_passport=body.passport_envelope,
+        target_agent_id=body.target_agent_id,
+        actor=operator,
+    )
+
+
+@router.post("/passports/{issuer_id}/{passport_id}/revoke")
+def revoke_passport_endpoint(
+    issuer_id: str,
+    passport_id: str,
+    db: Session = Depends(get_db),
+    operator: str = Depends(verify_operator),
+) -> dict[str, Any]:
+    try:
+        return revoke_passport(db, issuer_id, passport_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 # ---------------------------------------------------------------------------

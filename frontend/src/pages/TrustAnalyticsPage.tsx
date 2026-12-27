@@ -49,7 +49,7 @@ export function TrustAnalyticsPage() {
         description="Evidence-based reputation, Bayesian reliability, peer review capping, and auditable trust score updates."
       />
 
-      <Card className="px-5 py-3.5 bg-slate-50">
+      <Card className="px-5 py-3.5 bg-surface-elevated">
         <div className="text-[10px] uppercase tracking-wider text-ink-muted font-semibold mb-1">
           Active Trust Formula
         </div>
@@ -72,18 +72,19 @@ export function TrustAnalyticsPage() {
         <div className="p-5 h-72">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data.leaderboard} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-              <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#475569" }} />
-              <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "#475569" }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#1F2633" />
+              <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#94A3B8" }} />
+              <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "#94A3B8" }} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#FFFFFF",
-                  border: "1px solid #E5E7EB",
+                  backgroundColor: "#11141B",
+                  border: "1px solid #2E384B",
                   borderRadius: 6,
                   fontSize: 12,
+                  color: "#F1F5F9",
                 }}
               />
-              <Bar dataKey="trust_score" name="Trust Score" fill="#1D4ED8" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="trust_score" name="Trust Score" fill="#2563EB" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -95,7 +96,7 @@ export function TrustAnalyticsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-line text-[10px] uppercase text-ink-muted">
+                <tr className="bg-surface-elevated border-b border-line text-[10px] font-semibold uppercase text-ink-muted">
                   <th className="px-4 py-2.5">Agent</th>
                   <th className="px-3 py-2.5">Trust</th>
                   <th className="px-3 py-2.5">Reliability</th>
@@ -105,7 +106,7 @@ export function TrustAnalyticsPage() {
               </thead>
               <tbody className="divide-y divide-line">
                 {data.leaderboard.map((a) => (
-                  <tr key={a.id} className="hover:bg-slate-50">
+                  <tr key={a.id} className="hover:bg-surface-elevated transition-colors">
                     <td className="px-4 py-2.5">
                       <Link to={`/agents/${encodeURIComponent(a.id)}`} className="font-semibold text-ink hover:text-brand">
                         {a.name}
@@ -142,7 +143,7 @@ export function TrustAnalyticsPage() {
                 <div key={ev.id} className="px-4 py-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-ink">{ev.agent_name}</span>
-                    <span className={`font-mono font-semibold ${ev.delta >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                    <span className={`font-mono font-semibold ${ev.delta >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
                       {ev.previous_score.toFixed(1)} → {ev.new_score.toFixed(1)} ({ev.delta >= 0 ? "+" : ""}{ev.delta.toFixed(1)})
                     </span>
                   </div>

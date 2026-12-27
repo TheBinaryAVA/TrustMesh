@@ -120,10 +120,10 @@ export function StoryPage() {
           return (
             <div
               key={label}
-              className={`px-3 py-2 rounded-md border text-[11px] font-medium text-center ${
+              className={`px-3 py-2 rounded-lg border text-[11px] font-medium text-center transition-colors ${
                 done
-                  ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                  : "bg-white border-line text-ink-muted"
+                  ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300"
+                  : "bg-surface border-line text-ink-muted"
               }`}
             >
               {label}
@@ -154,7 +154,7 @@ export function StoryPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {task.steps.map((s) => (
-                <div key={s.id} className="border border-line rounded-md p-3.5 bg-slate-50/50 space-y-1.5">
+                <div key={s.id} className="border border-line rounded-lg p-3.5 bg-surface-elevated space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-ink">{s.step_order}. {s.assigned_agent_name}</span>
                     <Badge tone={statusTone(s.status)}>{humanize(s.status)}</Badge>

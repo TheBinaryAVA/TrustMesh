@@ -174,6 +174,9 @@ def test_pause_resume_and_stop_controls():
         db.close()
 
     with TestClient(app) as client:
+        # Approve pending sensitive assignment before testing pause/resume/stop
+        client.post(f"/api/tasks/{tid}/approve-all", json={"note": "Approved for pause/resume test"})
+
         # Pause blocks execution
         p = client.post(f"/api/tasks/{tid}/pause")
         assert p.status_code == 200

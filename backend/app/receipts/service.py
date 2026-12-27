@@ -124,6 +124,9 @@ def serialize_receipt(receipt: TrustReceipt) -> dict[str, Any]:
         "new_trust_score": receipt.new_trust_score,
         "receipt_hash": receipt.receipt_hash,
         "issued_at": receipt.issued_at.isoformat() if receipt.issued_at else None,
+        "review_status": receipt.review_status,
+        "flagged_incident_id": receipt.flagged_incident_id,
+        "source_network": receipt.source_network,
         "immutable_note": "Receipts cannot be edited or deleted through the public API.",
     }
 

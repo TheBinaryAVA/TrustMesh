@@ -46,7 +46,7 @@ export function ReceiptsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-line text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                <tr className="bg-surface-elevated border-b border-line text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
                   <th className="px-5 py-3">Receipt ID</th>
                   <th className="px-4 py-3">Agent</th>
                   <th className="px-4 py-3">Step</th>
@@ -59,7 +59,7 @@ export function ReceiptsPage() {
               </thead>
               <tbody className="divide-y divide-line text-xs">
                 {receipts.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/70">
+                  <tr key={r.id} className="hover:bg-surface-elevated transition-colors">
                     <td className="px-5 py-3 font-mono font-medium text-ink">{r.id}</td>
                     <td className="px-4 py-3 font-mono text-ink-secondary">{r.agent_id}</td>
                     <td className="px-4 py-3">{humanize(r.step_key || "step")}</td>
@@ -75,7 +75,7 @@ export function ReceiptsPage() {
                         )}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 font-mono font-semibold text-emerald-700">
+                    <td className="px-4 py-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400">
                       {r.reputation_change >= 0 ? "+" : ""}{r.reputation_change.toFixed(2)}
                     </td>
                     <td className="px-4 py-3 text-ink-muted">{formatDateTime(r.issued_at)}</td>

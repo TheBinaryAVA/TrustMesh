@@ -101,7 +101,7 @@ export function AgentDetailPage() {
               </div>
               <div className="flex flex-wrap gap-1">
                 {agent.permission_boundaries.map((p) => (
-                  <span key={p} className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 border border-line text-ink-secondary">
+                  <span key={p} className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-surface-subtle border border-line text-ink-secondary">
                     {p}
                   </span>
                 ))}
@@ -158,7 +158,7 @@ export function AgentDetailPage() {
               <div className="text-[11px] text-ink-muted">{comps.reputation.cap_note}</div>
             </div>
 
-            <div className="md:col-span-2 border border-line rounded-md p-3.5 flex items-center justify-between bg-slate-50">
+            <div className="md:col-span-2 border border-line rounded-lg p-3.5 flex items-center justify-between bg-surface-elevated">
               <div>
                 <div className="font-semibold text-ink">Security Violation Penalty</div>
                 <div className="text-[11px] text-ink-muted">
@@ -189,7 +189,7 @@ export function AgentDetailPage() {
                 <button
                   key={r.id}
                   onClick={() => setSelectedReceipt(r)}
-                  className="w-full text-left px-5 py-3 hover:bg-slate-50 flex items-center justify-between gap-3 cursor-pointer"
+                  className="w-full text-left px-5 py-3 hover:bg-surface-elevated transition-colors flex items-center justify-between gap-3 cursor-pointer"
                 >
                   <div>
                     <div className="text-xs font-mono font-medium text-ink">{r.id}</div>
@@ -221,7 +221,7 @@ export function AgentDetailPage() {
                 <div key={ev.id} className="px-5 py-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-ink">{ev.reason}</span>
-                    <span className={`font-mono font-semibold shrink-0 ${ev.delta >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                    <span className={`font-mono font-semibold shrink-0 ${ev.delta >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
                       {ev.delta >= 0 ? "+" : ""}{ev.delta.toFixed(2)}
                     </span>
                   </div>
