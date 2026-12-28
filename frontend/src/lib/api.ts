@@ -12,7 +12,9 @@ import type {
   TrustReceipt,
 } from "../types";
 
-const API_BASE = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : "/api";
+const API_BASE = import.meta.env.VITE_API_URL
+  ? `${import.meta.env.VITE_API_URL.replace(/\/+$/, "")}/api`
+  : "/api";
 
 const TOKEN_KEY = "trustmesh_operator_token";
 
