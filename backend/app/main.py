@@ -40,6 +40,25 @@ app = FastAPI(
     dependencies=[Depends(enforce_rate_limit)],
 )
 
+from fastapi.middleware.cors import CORSMiddleware
+import os
+
+frontend_url = os.getenv(
+    "FRONTEND_URL",
+    "http://localhost:5173"
+).rstrip("/")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        frontend_url,
+        "http://localhost:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
